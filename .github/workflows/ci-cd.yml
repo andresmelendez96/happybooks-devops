@@ -1,3 +1,4 @@
+
 name: CI-CD Happy Books
 
 on:
@@ -19,6 +20,7 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+
     steps:
       - name: Descargar repositorio
         uses: actions/checkout@v4
@@ -34,13 +36,22 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements-dev.txt
 
-      - name: Verificar estilo del código
+      - name: Verificar estilo del codigo
         run: ruff check happybooks tests
 
       - name: Ejecutar pruebas automatizadas
-        run: pytest -v
+        run: python -m pytest -v
 
-      - name: Generar informe y visualización
+      - name: Actualizar catalogo mediante scraping
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: python -m happybooks.scraper
+
+      - name: Generar informe con catalogo actualizado
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: python -m happybooks.report --input data/catalogo_happy_books_scraped.csv --output docs
+
+      - name: Generar informe con catalogo de referencia
+        if: github.event_name != 'push' || github.ref != 'refs/heads/main'
         run: python -m happybooks.report --input data/catalogo_happy_books.csv --output docs
 
       - name: Configurar GitHub Pages
@@ -57,9 +68,11 @@ jobs:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     needs: build-and-test
     runs-on: ubuntu-latest
+
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
+
     steps:
       - name: Publicar en GitHub Pages
         id: deployment
